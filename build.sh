@@ -125,7 +125,7 @@ fi
 
 [ -n "$SDK" ] || die "iOS SDK 准备失败。手动把 iPhoneOS14+ 的 sdk 放进 \"$THEOS/sdks/\" 后重跑。"
 [ "$(sdk_major "$SDK_VER")" -ge 14 ] 2>/dev/null \
-    || die "找到的 SDK 太老：$SDK_VER（需要 14+）。删掉 $THEOS/sdks 里的旧 SDK 或装 Xcode 后重跑。"
+    || die "找到的 SDK 太老：${SDK_VER}（需要 14+）。删掉 $THEOS/sdks 里的旧 SDK 或装 Xcode 后重跑。"
 
 green "✓ SDK: $(basename "$SDK")（用它编译，目标 iOS 14.0）"
 
@@ -167,7 +167,7 @@ fi
 
 if [ -n "$LDID" ]; then
     if "$LDID" -S dist/IPBar.dylib; then
-        green "✓ 已用 ldid 完成 ad-hoc 签名（$LDID）"
+        green "✓ 已用 ldid 完成 ad-hoc 签名（${LDID}）"
     else
         red "ldid 签名失败（不致命，全能签会重新签）"
     fi
