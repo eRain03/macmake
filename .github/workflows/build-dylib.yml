@@ -17,7 +17,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Show toolchain
         run: |
@@ -28,21 +28,26 @@ jobs:
           clang --version
           make --version | head -n 1
 
+      # Theos signs every Mach-O with ldid; it is not bundled with the Theos
+      # clone, and this is exactly what Theos' own macOS CI setup installs.
+      - name: Install ldid
+        run: brew install ldid
+
       # Theos + iOS SDK download is the slow part of this build; cache it.
       # Only saved on success, so a broken toolchain never gets cached.
       - name: Restore Theos cache
         id: theos-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .toolchain
-          key: theos-v1-${{ runner.os }}-${{ runner.arch }}
+          key: theos-v2-${{ runner.os }}-${{ runner.arch }}
 
       - name: Build, sign and report
         run: bash build.sh
 
       - name: Save Theos cache
         if: success()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .toolchain
           key: ${{ steps.theos-cache.outputs.cache-primary-key }}
@@ -55,10 +60,11 @@ jobs:
           file dist/IPBar.dylib | grep -q 'Mach-O 64-bit dynamically linked shared library arm64'
           otool -D dist/IPBar.dylib
           otool -D dist/IPBar.dylib | tail -n +2 | grep -qx '@executable_path/Frameworks/IPBar.dylib'
+          codesign -dv dist/IPBar.dylib 2>&1 | sed 's/^/  /'
           shasum -a 256 dist/IPBar.dylib | tee dist/IPBar.dylib.sha256
 
       - name: Upload dylib
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: IPBar-dylib
           path: |

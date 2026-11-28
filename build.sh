@@ -156,9 +156,18 @@ mkdir -p dist
 cp "$DYLIB" dist/IPBar.dylib
 
 # ---------- 5. 签名 ----------
+# Theos 的 make 直接用 PATH 里的 ldid 签中间产物；这里优先用 Theos 自带的，
+# 没有再退回 PATH（CI 里用 brew install ldid 装的就是后者）。
+LDID=""
 if [ -x "$THEOS/bin/ldid" ]; then
-    if "$THEOS/bin/ldid" -S dist/IPBar.dylib; then
-        green "✓ 已用 ldid 完成 ad-hoc 签名"
+    LDID="$THEOS/bin/ldid"
+elif command -v ldid >/dev/null 2>&1; then
+    LDID="$(command -v ldid)"
+fi
+
+if [ -n "$LDID" ]; then
+    if "$LDID" -S dist/IPBar.dylib; then
+        green "✓ 已用 ldid 完成 ad-hoc 签名（$LDID）"
     else
         red "ldid 签名失败（不致命，全能签会重新签）"
     fi
