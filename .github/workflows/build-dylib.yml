@@ -1,0 +1,86 @@
+name: Build IPBar.dylib
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'IPBar-build.zip'
+      - 'IPBar-build/**'
+      - '.github/workflows/build-dylib.yml'
+  pull_request:
+    paths:
+      - 'IPBar-build.zip'
+      - 'IPBar-build/**'
+      - '.github/workflows/build-dylib.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-dylib-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build arm64 dylib (Theos)
+    runs-on: macos-14
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          set -euo pipefail
+          uname -a
+          xcode-select -p
+          xcodebuild -version
+          clang --version
+          make --version | head -n 1
+
+      # The uploaded zip stores Windows-style backslash paths; normalize them so
+      # the tree unpacks as IPBar-build/*.m on macOS/Linux.
+      - name: Extract build package
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib, zipfile
+
+          dest = pathlib.Path(".")
+          with zipfile.ZipFile("IPBar-build.zip") as z:
+              for info in z.infolist():
+                  name = info.filename.replace("\\", "/")
+                  if name.endswith("/"):
+                      continue
+                  target = dest / name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(z.read(info))
+                  print(f"{info.file_size:>7}  {name}")
+          PY
+
+      - name: Build, sign and report
+        working-directory: IPBar-build
+        run: bash build.sh
+
+      - name: Verify dylib
+        working-directory: IPBar-build
+        run: |
+          set -euo pipefail
+          test -f dist/IPBar.dylib
+          file dist/IPBar.dylib
+          file dist/IPBar.dylib | grep -q 'Mach-O 64-bit dynamically linked shared library arm64'
+          otool -D dist/IPBar.dylib
+          otool -D dist/IPBar.dylib | tail -n +2 | grep -qx '@executable_path/Frameworks/IPBar.dylib'
+          shasum -a 256 dist/IPBar.dylib | tee dist/IPBar.dylib.sha256
+
+      - name: Upload dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: IPBar-dylib
+          path: |
+            IPBar-build/dist/IPBar.dylib
+            IPBar-build/dist/IPBar.dylib.sha256
+          if-no-files-found: error
+          retention-days: 30
